@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL PROTOCOL: ROBOT REBOOT (HARD MODE)</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --term-bg: #161b22;
+            --text-main: #c9d1d9;
+            --accent-green: #2ea043;
+            --accent-blue: #58a6ff;
+            --accent-orange: #d29922;
+            --accent-red: #da3633;
+            --border: #30363d;
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- LEFT SIDEBAR (MAP & INFO) --- */
+        .sidebar {
+            width: 320px;
+            background-color: var(--term-bg);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .robot-header {
+            padding: 20px;
+            background: #0d1117;
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .robot-avatar {
+            font-size: 50px;
+            margin-bottom: 10px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+
+        .total-progress {
+            font-family: var(--font-mono);
+            color: var(--accent-green);
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .level-map {
+            flex: 1;
+            padding: 20px;
+        }
+
+        /* SECTOR STYLING */
+        .sector {
+            margin-bottom: 25px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.03);
+            overflow: hidden;
+            opacity: 0.5;
+            transition: 0.3s;
+        }
+
+        .sector.active {
+            opacity: 1;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 15px rgba(88, 166, 255, 0.1);
+        }
+
+        .sector.completed {
+            opacity: 1;
+            border-color: var(--accent-green);
+        }
+
+        .sector-header {
+            padding: 10px 15px;
+            background: rgba(0,0,0,0.3);
+            font-weight: bold;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .sector-progress-text {
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: var(--accent-blue);
+        }
+
+        /* DOTS VISUALIZATION */
+        .level-dots {
+            display: flex;
+            flex-wrap: wrap;
+            padding: 10px;
+            gap: 5px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            background: #30363d;
+            transition: 0.3s;
+        }
+
+        .dot.done { background: var(--accent-green); }
+        .dot.current { background: var(--accent-orange); box-shadow: 0 0 8px var(--accent-orange); transform: scale(1.2); }
+
+        /* --- RIGHT MAIN AREA --- */
+        .main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 15px;
+        }
+
+        .mission-panel {
+            background: #1f2428;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid var(--accent-orange);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .mission-title { font-size: 1.4rem; color: var(--text-main); font-weight: bold; }
+        .mission-desc { font-size: 1.1rem; line-height: 1.5; }
+        
+        /* HINT BOX STYLING */
+        .mission-hint-box { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-top: 10px; 
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 4px;
+        }
+        
+        .mission-hint { 
+            color: #8b949e; 
+            font-family: var(--font-mono); 
+            font-size: 0.9rem;
+        }
+
+        .table-badge {
+            background: #238636; 
+            padding: 4px 8px; 
+            border-radius: 4px; 
+            font-size: 0.8rem; 
+            font-weight: bold; 
+            color: white;
+            font-family: var(--font-mono);
+        }
+
+        .editor-container {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            height: 250px;
+            background: black;
+        }
+
+        .editor-header {
+            background: var(--term-bg);
+            padding: 5px 15px;
+            font-size: 0.8rem;
+            border-bottom: 1px solid var(--border);
+            color: #8b949e;
+        }
+
+        textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--accent-green);
+            font-family: var(--font-mono);
+            font-size: 1.2rem;
+            padding: 15px;
+            resize: none;
+            outline: none;
+        }
+
+        .controls {
+            padding: 10px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            background: var(--term-bg);
+            border-top: 1px solid var(--border);
+        }
+
+        button {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: 0.2s;
+        }
+
+        .btn-run { background: var(--accent-green); color: white; }
+        .btn-run:hover { background: #26853b; }
+        .btn-file { background: var(--accent-blue); color: white; display: none; }
+
+        /* RESULTS AREA */
+        .results-container {
+            flex: 1;
+            background: var(--term-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: auto;
+            position: relative;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+        }
+
+        th { background: #21262d; color: var(--text-main); padding: 12px; text-align: left; position: sticky; top: 0; }
+        td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+        tr:hover { background: rgba(255,255,255,0.05); }
+
+        /* Feedback Popups */
+        .feedback-overlay {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            border-radius: 6px;
+            font-weight: bold;
+            transform: translateX(200%);
+            transition: transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            z-index: 100;
+        }
+        .feedback-overlay.show { transform: translateX(0); }
+        .feedback-success { background: var(--accent-green); color: white; box-shadow: 0 5px 20px rgba(46, 160, 67, 0.4); }
+        .feedback-error { background: var(--accent-red); color: white; box-shadow: 0 5px 20px rgba(218, 54, 51, 0.4); }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="robot-header">
+            <div class="robot-avatar">🤖</div>
+            <div style="font-size: 0.8rem; color: #8b949e; margin-bottom:5px;">REPAIR STATUS</div>
+            <div class="total-progress" id="global-counter">0 / 40 LEVELS</div>
+        </div>
+
+        <div class="level-map">
+            <div class="sector active" id="sector-1">
+                <div class="sector-header"><span>SECTOR 1: THE CORE</span><span class="sector-progress-text" id="prog-1">0/10</span></div>
+                <div class="level-dots" id="dots-1"></div>
+            </div>
+            <div class="sector" id="sector-2">
+                <div class="sector-header"><span>SECTOR 2: FILTERS</span><span class="sector-progress-text" id="prog-2">0/10</span></div>
+                <div class="level-dots" id="dots-2"></div>
+            </div>
+            <div class="sector" id="sector-3">
+                <div class="sector-header"><span>SECTOR 3: LOGIC</span><span class="sector-progress-text" id="prog-3">0/10</span></div>
+                <div class="level-dots" id="dots-3"></div>
+            </div>
+            <div class="sector" id="sector-4">
+                <div class="sector-header"><span>SECTOR 4: ANALYTICS</span><span class="sector-progress-text" id="prog-4">0/10</span></div>
+                <div class="level-dots" id="dots-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-area">
+        <div class="mission-panel">
+            <div class="mission-title" id="lvl-title">Loading...</div>
+            <div class="mission-desc" id="lvl-desc">...</div>
+            
+            <div class="mission-hint-box">
+                <span class="mission-hint" id="lvl-hint">HINT: ...</span>
+                <div id="table-badge" class="table-badge">TABLE: system_boot</div>
+            </div>
+        </div>
+
+        <div class="editor-container">
+            <div class="editor-header">SQL TERMINAL // ACCESS GRANTED</div>
+            <textarea id="sql-input" placeholder="Enter query here..." spellcheck="false"></textarea>
+            <div class="controls">
+                <button id="btn-file" class="btn-file" onclick="mountFile()">💾 MOUNT DATA FILE</button>
+                <button class="btn-run" onclick="runQuery()">EXECUTE ⚡</button>
+            </div>
+        </div>
+
+        <div class="results-container" id="results-area">
+            <div style="padding:20px; color: #8b949e; text-align:center; margin-top:50px;">
+                Waiting for SQL Command...
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="feedback-overlay">Test Message</div>
+
+<script>
+/* ================= DATASETS ================= */
+const DB = {
+    system_boot: [
+        { id: 1, module: "Power_Core", status: "OK", load_pct: 100 },
+        { id: 2, module: "Vision_Sensors", status: "OFFLINE", load_pct: 0 },
+        { id: 3, module: "Motor_Legs", status: "WARNING", load_pct: 45 },
+        { id: 4, module: "Logic_Unit", status: "OK", load_pct: 90 },
+        { id: 5, module: "Speech_Synth", status: "CORRUPT", load_pct: 10 }
+    ],
+    robot_parts: [
+        { id: 101, name: "Battery_A", type: "Energy", price: 500 },
+        { id: 102, name: "Rusty_Gear", type: "Mech", price: 5 },
+        { id: 103, name: "Lens_X", type: "Sensor", price: 200 },
+        { id: 104, name: "Cooler", type: "Mech", price: 50 },
+        { id: 105, name: "Battery_B", type: "Energy", price: 500 }
+    ],
+    virus_db: [] 
+};
+
+/* ================= 40 LEVELS DEFINITION (UPDATED HINTS) ================= */
+const levels = [
+    // --- SECTOR 1: BASICS ---
+    { q: "Retrieve all columns from 'system_boot'.", a: ["select","*","system_boot"], h: "SELECT * FROM ____;", t: "system_boot" },
+    { q: "Select only the 'module' column.", a: ["select","module","from"], h: "SELECT ____ FROM system_boot;", t: "system_boot" },
+    { q: "Select 'module' and 'status'.", a: ["module","status"], h: "SELECT ___, ___ FROM system_boot;", t: "system_boot" },
+    { q: "Select 'module' renamed as 'Component'.", a: ["as","component"], h: "Use the 'AS' keyword.", t: "system_boot" },
+    { q: "Find the module with id = 2.", a: ["where","id","=","2"], h: "SELECT * FROM system_boot WHERE ___ = ___", t: "system_boot" },
+    { q: "Find modules where status is 'OFFLINE'.", a: ["status","=","'offline'"], h: "Use WHERE status = '___'", t: "system_boot" },
+    { q: "Find modules where load_pct is greater than 50.", a: ["load_pct",">","50"], h: "Use the > symbol.", t: "system_boot" },
+    { q: "Find modules where status is NOT 'OK'.", a: ["!=","'ok'"], h: "Use != or <> for 'not equal'.", t: "system_boot" },
+    { q: "Calculate load_pct * 2.", a: ["load_pct","*","2"], h: "SELECT load_pct * 2 FROM ...", t: "system_boot" },
+    { q: "Select all unique statuses (DISTINCT).", a: ["distinct","status"], h: "SELECT DISTINCT ____ FROM ...", t: "system_boot" },
+
+    // --- SECTOR 2: FILTERS & LOGIC ---
+    { q: "Find modules that are 'OK' AND have load_pct > 80.", a: ["and",">"], h: "WHERE ... AND ...", t: "system_boot" },
+    { q: "Find modules that are 'OFFLINE' OR 'WARNING'.", a: ["or"], h: "WHERE ... OR ...", t: "system_boot" },
+    { q: "Find modules with load_pct BETWEEN 40 AND 100.", a: ["between","40","100"], h: "WHERE load_pct BETWEEN __ AND __", t: "system_boot" },
+    { q: "Find modules with id IN (1, 3, 5).", a: ["in","(1,3,5)"], h: "WHERE id IN (__, __, __)", t: "system_boot" },
+    { q: "Switching to 'robot_parts'. Find parts starting with 'Battery'.", a: ["like","'battery%'"], h: "WHERE name LIKE 'Battery%'", t: "robot_parts" },
+    { q: "Find parts ending with 'X'.", a: ["like","'%x'"], h: "Use the % wildcard before the letter.", t: "robot_parts" },
+    { q: "Find parts containing 'ea' (like Gear).", a: ["like","'%ea%'"], h: "Put wildcards % on both sides.", t: "robot_parts" },
+    { q: "Find parts where type is 'Mech' AND price < 100.", a: ["type","mech","price","<"], h: "Combine two conditions with AND.", t: "robot_parts" },
+    { q: "Find parts NOT of type 'Energy'.", a: ["not","energy"], h: "Use WHERE NOT or !=", t: "robot_parts" },
+    { q: "Select top 3 parts by price.", a: ["order","limit","3"], h: "ORDER BY ... LIMIT ...", t: "robot_parts" },
+
+    // --- SECTOR 3: SORTING & AGGREGATES ---
+    { q: "Order parts by price (Low to High).", a: ["order","by","price"], h: "ORDER BY ____", t: "robot_parts" },
+    { q: "Order parts by price DESC (High to Low).", a: ["desc"], h: "ORDER BY ____ DESC", t: "robot_parts" },
+    { q: "Order by type ASC, then price DESC.", a: ["type","price","desc"], h: "ORDER BY col1, col2 DESC", t: "robot_parts" },
+    { q: "Count total number of parts.", a: ["count(*)"], h: "SELECT COUNT(*) FROM ...", t: "robot_parts" },
+    { q: "Calculate SUM of all prices.", a: ["sum(price)"], h: "Use SUM(column_name)", t: "robot_parts" },
+    { q: "Calculate AVG price.", a: ["avg(price)"], h: "Use AVG(column_name)", t: "robot_parts" },
+    { q: "Find MAX price.", a: ["max(price)"], h: "Use MAX(column_name)", t: "robot_parts" },
+    { q: "Find MIN price.", a: ["min(price)"], h: "Use MIN(column_name)", t: "robot_parts" },
+    { q: "Get the 2nd most expensive item (LIMIT 1 OFFSET 1).", a: ["limit","offset"], h: "LIMIT 1 OFFSET 1", t: "robot_parts" },
+    { q: "Count parts where price > 100.", a: ["count","where"], h: "SELECT COUNT(*) FROM ... WHERE ...", t: "robot_parts" },
+
+    // --- SECTOR 4: ADVANCED & REPAIR ---
+    { q: "Group parts by 'type' and Count them.", a: ["group","by","type"], h: "GROUP BY ____", t: "robot_parts" },
+    { q: "Group by type and find AVG price.", a: ["group","avg"], h: "SELECT type, AVG(price) ... GROUP BY type", t: "robot_parts" },
+    { q: "Group by type having AVG price > 100.", a: ["having",">"], h: "GROUP BY ... HAVING ...", t: "robot_parts" },
+    { q: "MOUNT EXTERNAL DRIVE: Click 'Mount Data File'.", a: ["file_upload_action"], h: "Click the Blue Button.", t: "none", action: "file" },
+    { q: "Select * from 'virus_db' (The new table).", a: ["virus_db"], h: "Check the new table name.", t: "virus_db" },
+    { q: "JOIN system_boot and virus_db on ID.", a: ["join","on"], h: "... JOIN virus_db ON system_boot.id = virus_db.id", t: "mixed" },
+    { q: "Find the 'High' severity threat in virus_db.", a: ["where","high"], h: "Filter by severity.", t: "virus_db" },
+    { q: "UPDATE system_boot set status='OK' where ID=5.", a: ["update","set","ok"], h: "UPDATE table SET col='val' WHERE ...", t: "system_boot" },
+    { q: "DELETE from virus_db where severity='High'.", a: ["delete","from"], h: "DELETE FROM table WHERE ...", t: "virus_db" },
+    { q: "FINAL CHECK: Select * from system_boot.", a: ["select","*"], h: "Verify the fix.", t: "system_boot" }
+];
+
+let currentLevelIdx = 0;
+
+/* ================= INITIALIZATION ================= */
+function init() {
+    renderMap();
+    loadLevel(0);
+}
+
+/* ================= UI LOGIC ================= */
+function renderMap() {
+    for(let s=1; s<=4; s++) {
+        const container = document.getElementById(`dots-${s}`);
+        container.innerHTML = "";
+        for(let i=0; i<10; i++) {
+            let globalIdx = ((s-1)*10) + i;
+            let dot = document.createElement("div");
+            dot.className = "dot";
+            dot.id = `dot-${globalIdx}`;
+            container.appendChild(dot);
+        }
+    }
+}
+
+function loadLevel(idx) {
+    if(idx >= levels.length) return; 
+
+    currentLevelIdx = idx;
+    const lvl = levels[idx];
+
+    // Update Text
+    document.getElementById("lvl-title").innerText = `LEVEL ${idx + 1}`;
+    document.getElementById("lvl-desc").innerText = lvl.q;
+    document.getElementById("lvl-hint").innerText = "HINT: " + lvl.h;
+    document.getElementById("sql-input").value = "";
+    document.getElementById("sql-input").focus();
+
+    // Handle Table Badge / File Button
+    if(lvl.action === 'file') {
+        document.getElementById("btn-file").style.display = "block";
+        document.querySelector(".btn-run").style.display = "none";
+        document.getElementById("table-badge").style.display = "none";
+    } else {
+        document.getElementById("btn-file").style.display = "none";
+        document.querySelector(".btn-run").style.display = "block";
+        document.getElementById("table-badge").style.display = "block";
+        document.getElementById("table-badge").innerText = "TABLE: " + lvl.t;
+    }
+
+    updateMapUI(idx);
+}
+
+function updateMapUI(currentIdx) {
+    document.getElementById("global-counter").innerText = `${currentIdx} / 40 LEVELS`;
+    const currentSector = Math.floor(currentIdx / 10) + 1;
+
+    for(let i=0; i<40; i++) {
+        const dot = document.getElementById(`dot-${i}`);
+        if(i < currentIdx) {
+            dot.className = "dot done";
+        } else if (i === currentIdx) {
+            dot.className = "dot current";
+        } else {
+            dot.className = "dot";
+        }
+    }
+
+    for(let s=1; s<=4; s++) {
+        const secEl = document.getElementById(`sector-${s}`);
+        const progEl = document.getElementById(`prog-${s}`);
+        let secStart = (s-1)*10;
+        let secEnd = secStart + 10;
+        let progress = 0;
+        if(currentIdx >= secEnd) progress = 10;
+        else if(currentIdx < secStart) progress = 0;
+        else progress = currentIdx - secStart;
+        progEl.innerText = `${progress}/10`;
+        if(s === currentSector) secEl.className = "sector active";
+        else if(s < currentSector) secEl.className = "sector completed";
+        else secEl.className = "sector";
+    }
+}
+
+/* ================= GAME LOGIC ================= */
+function runQuery() {
+    const input = document.getElementById("sql-input").value.trim().toLowerCase();
+    const lvl = levels[currentLevelIdx];
+
+    let correct = true;
+    lvl.a.forEach(keyword => {
+        if(!input.includes(keyword)) correct = false;
+    });
+
+    if(correct) {
+        showToast("success", "QUERY EXECUTED SUCCESSFULLY");
+        simulateTableResult(lvl.t, input);
+        setTimeout(() => {
+            if(currentLevelIdx < levels.length - 1) {
+                loadLevel(currentLevelIdx + 1);
+            } else {
+                showToast("success", "ALL SYSTEMS ONLINE! GAME OVER.");
+            }
+        }, 1500);
+    } else {
+        showToast("error", "SYNTAX ERROR. CHECK HINT.");
+    }
+}
+
+function mountFile() {
+    showToast("success", "MOUNTING DATA DRIVE...");
+    setTimeout(() => {
+        DB.virus_db = [
+            { id: 5, threat: "Trojan_Voice", severity: "High" },
+            { id: 99, threat: "Adware_Pop", severity: "Low" }
+        ];
+        loadLevel(currentLevelIdx + 1);
+    }, 1500);
+}
+
+/* ================= VISUALS ================= */
+function showToast(type, msg) {
+    const t = document.getElementById("toast");
+    t.innerText = msg;
+    t.className = `feedback-overlay show feedback-${type}`;
+    setTimeout(() => { t.className = "feedback-overlay"; }, 2500);
+}
+
+function simulateTableResult(tableName, query) {
+    const area = document.getElementById("results-area");
+    let data = DB[tableName] || DB["system_boot"]; 
+    
+    if(query.includes("count")) {
+        renderTable([{ "COUNT": data.length }]);
+    } else if(query.includes("where")) {
+        renderTable([data[0]]); 
+    } else {
+        renderTable(data);
+    }
+}
+
+function renderTable(data) {
+    const area = document.getElementById("results-area");
+    if(!data || data.length === 0) {
+        area.innerHTML = "<div style='padding:20px'>No Data</div>";
+        return;
+    }
+    const keys = Object.keys(data[0]);
+    let html = "<table><thead><tr>";
+    keys.forEach(k => html += `<th>${k.toUpperCase()}</th>`);
+    html += "</tr></thead><tbody>";
+    data.forEach(row => {
+        html += "<tr>";
+        keys.forEach(k => html += `<td>${row[k]}</td>`);
+        html += "</tr>";
+    });
+    html += "</tbody></table>";
+    area.innerHTML = html;
+}
+
+init();
+
+</script>
+</body>
+</html>
